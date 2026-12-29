@@ -2,6 +2,7 @@ use bevy::input::mouse::MouseMotion;
 use bevy::prelude::*;
 use bevy::window::{CursorGrabMode, PrimaryWindow};
 
+use crate::homestead::crafting::CraftingMenuState;
 use crate::world::chunk::world_to_chunk;
 use crate::world::VoxelWorld;
 
@@ -81,11 +82,16 @@ pub fn handle_cursor_grab(
     mut window_query: Query<&mut Window, With<PrimaryWindow>>,
     mouse: Res<ButtonInput<MouseButton>>,
     keys: Res<ButtonInput<KeyCode>>,
+    crafting: Res<CraftingMenuState>,
     mut cursor: ResMut<CursorState>,
 ) {
     let Ok(mut window) = window_query.get_single_mut() else {
         return;
     };
+
+    if crafting.open {
+        return;
+    }
 
     if keys.just_pressed(KeyCode::Escape) && cursor.captured {
         window.cursor_options.grab_mode = CursorGrabMode::None;

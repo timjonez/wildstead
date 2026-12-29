@@ -21,6 +21,11 @@ pub enum BlockType {
     Cobblestone = 15,
     ClayBrick = 16,
     Thatch = 17,
+    BerryBush = 18,
+    Campfire = 19,
+    Bedroll = 20,
+    Lantern = 21,
+    Glass = 22,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -79,18 +84,6 @@ impl FaceDir {
     }
 }
 
-pub const HOTBAR_BLOCKS: [BlockType; 9] = [
-    BlockType::TimberPlank,
-    BlockType::OakLog,
-    BlockType::Cobblestone,
-    BlockType::ClayBrick,
-    BlockType::Thatch,
-    BlockType::Grass,
-    BlockType::Dirt,
-    BlockType::Stone,
-    BlockType::Sand,
-];
-
 impl BlockType {
     #[inline]
     pub const fn is_solid(self) -> bool {
@@ -99,12 +92,17 @@ impl BlockType {
 
     #[inline]
     pub const fn is_opaque(self) -> bool {
-        !matches!(self, BlockType::Air | BlockType::Water)
+        !matches!(self, BlockType::Air | BlockType::Water | BlockType::Glass)
     }
 
     #[inline]
     pub const fn is_liquid(self) -> bool {
         matches!(self, BlockType::Water)
+    }
+
+    #[inline]
+    pub const fn is_translucent_solid(self) -> bool {
+        matches!(self, BlockType::Glass)
     }
 
     #[inline]
@@ -132,10 +130,15 @@ impl BlockType {
             BlockType::Cobblestone => "Cobblestone",
             BlockType::ClayBrick => "Clay Brick",
             BlockType::Thatch => "Thatch",
+            BlockType::BerryBush => "Berry Bush",
+            BlockType::Campfire => "Campfire",
+            BlockType::Bedroll => "Wool Bedroll",
+            BlockType::Lantern => "Brass Lantern",
+            BlockType::Glass => "Window Glass",
         }
     }
 
-    /// Base sRGB-ish linear color for UI swatches.
+    /// Base sRGB-ish color for UI swatches.
     pub const fn swatch_rgb(self) -> [f32; 3] {
         match self {
             BlockType::Air => [0.0, 0.0, 0.0],
@@ -156,6 +159,11 @@ impl BlockType {
             BlockType::Cobblestone => [0.44, 0.43, 0.41],
             BlockType::ClayBrick => [0.64, 0.32, 0.23],
             BlockType::Thatch => [0.73, 0.61, 0.34],
+            BlockType::BerryBush => [0.25, 0.44, 0.22],
+            BlockType::Campfire => [0.85, 0.42, 0.14],
+            BlockType::Bedroll => [0.62, 0.26, 0.24],
+            BlockType::Lantern => [0.92, 0.74, 0.32],
+            BlockType::Glass => [0.74, 0.87, 0.92],
         }
     }
 
@@ -168,17 +176,35 @@ impl BlockType {
             (BlockType::OakLog, FaceDir::PosY | FaceDir::NegY) => [0.58, 0.45, 0.30],
             (BlockType::PineLog, FaceDir::PosY | FaceDir::NegY) => [0.52, 0.39, 0.26],
             (BlockType::BirchLog, FaceDir::PosY | FaceDir::NegY) => [0.70, 0.60, 0.44],
+            (BlockType::BerryBush, FaceDir::PosY) => [0.36, 0.30, 0.32],
+            (BlockType::Campfire, FaceDir::PosY) => [0.95, 0.52, 0.16],
+            (BlockType::Campfire, _) => [0.38, 0.32, 0.28],
+            (BlockType::Bedroll, FaceDir::PosY) => [0.68, 0.28, 0.25],
+            (BlockType::Bedroll, _) => [0.76, 0.72, 0.64],
+            (BlockType::Lantern, FaceDir::PosY | FaceDir::NegY) => [0.32, 0.28, 0.22],
+            (BlockType::Lantern, _) => [0.98, 0.82, 0.38],
             _ => self.swatch_rgb(),
         };
 
-        let jitter = pos_hash_signed(world_pos) * match self {
-            BlockType::Grass | BlockType::OakLeaves | BlockType::PineLeaves | BlockType::BirchLeaves => 0.045,
-            BlockType::Stone | BlockType::Cobblestone | BlockType::Gravel => 0.04,
-            BlockType::Water | BlockType::Snow => 0.015,
-            _ => 0.025,
-        };
+        let jitter = pos_hash_signed(world_pos)
+            * match self {
+                BlockType::Grass
+                | BlockType::OakLeaves
+                | BlockType::PineLeaves
+                | BlockType::BirchLeaves
+                | BlockType::BerryBush => 0.045,
+                BlockType::Stone | BlockType::Cobblestone | BlockType::Gravel => 0.04,
+                BlockType::Water | BlockType::Snow | BlockType::Glass => 0.015,
+                _ => 0.025,
+            };
 
-        let alpha = if self.is_liquid() { 0.72 } else { 1.0 };
+        let alpha = if self.is_liquid() {
+            0.72
+        } else if self.is_translucent_solid() {
+            0.42
+        } else {
+            1.0
+        };
         [
             (base[0] + jitter).clamp(0.0, 1.0),
             (base[1] + jitter * 0.9).clamp(0.0, 1.0),
