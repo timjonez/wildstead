@@ -1,7 +1,14 @@
 use bevy::input::mouse::MouseWheel;
 use bevy::prelude::*;
+use bevy::window::{CursorGrabMode, PrimaryWindow};
 
-use crate::world::block::{BlockType, HOTBAR_BLOCKS};
+use crate::atmosphere::sky::WorldClock;
+use crate::homestead::campfire::{
+    register_placed_light, unregister_placed_light, HomesteadStats, PlacedLightSources,
+};
+use crate::homestead::crafting::{CozyToast, CraftingMenuState};
+use crate::homestead::inventory::{Inventory, ItemKind, HOTBAR_SIZE};
+use crate::world::block::BlockType;
 use crate::world::VoxelWorld;
 
 use super::controller::{block_intersects_player, CursorState, Player, PlayerCamera};
@@ -19,28 +26,17 @@ pub struct TargetedBlock {
     pub hit: Option<VoxelHit>,
 }
 
-#[derive(Resource)]
-pub struct SelectedBlock {
-    pub slot: usize,
-}
-
-impl Default for SelectedBlock {
-    fn default() -> Self {
-        Self { slot: 0 }
-    }
-}
-
-impl SelectedBlock {
-    pub fn block(&self) -> BlockType {
-        HOTBAR_BLOCKS[self.slot % HOTBAR_BLOCKS.len()]
-    }
-}
-
 pub fn handle_hotbar_selection(
     keys: Res<ButtonInput<KeyCode>>,
+    crafting: Res<CraftingMenuState>,
     mut wheel: EventReader<MouseWheel>,
-    mut selected: ResMut<SelectedBlock>,
+    mut inventory: ResMut<Inventory>,
 ) {
+    if crafting.open {
+        wheel.clear();
+        return;
+    }
+
     let key_slots = [
         KeyCode::Digit1,
         KeyCode::Digit2,
@@ -54,27 +50,35 @@ pub fn handle_hotbar_selection(
     ];
     for (idx, key) in key_slots.iter().enumerate() {
         if keys.just_pressed(*key) {
-            selected.slot = idx;
+            inventory.selected_slot = idx;
         }
     }
 
     for ev in wheel.read() {
         if ev.y > 0.0 {
-            selected.slot = (selected.slot + HOTBAR_BLOCKS.len() - 1) % HOTBAR_BLOCKS.len();
+            inventory.selected_slot = (inventory.selected_slot + HOTBAR_SIZE - 1) % HOTBAR_SIZE;
         } else if ev.y < 0.0 {
-            selected.slot = (selected.slot + 1) % HOTBAR_BLOCKS.len();
+            inventory.selected_slot = (inventory.selected_slot + 1) % HOTBAR_SIZE;
         }
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn update_target_and_interact(
-    cursor: Res<CursorState>,
+    mut commands: Commands,
+    mut cursor: ResMut<CursorState>,
     mouse: Res<ButtonInput<MouseButton>>,
-    selected: Res<SelectedBlock>,
+    mut inventory: ResMut<Inventory>,
+    mut stats: ResMut<HomesteadStats>,
+    mut lights: ResMut<PlacedLightSources>,
+    mut crafting: ResMut<CraftingMenuState>,
+    mut clock: ResMut<WorldClock>,
+    mut toast: ResMut<CozyToast>,
     mut world: ResMut<VoxelWorld>,
     mut targeted: ResMut<TargetedBlock>,
     cam_query: Query<&GlobalTransform, With<PlayerCamera>>,
-    player_query: Query<&Transform, With<Player>>,
+    player_query: Query<(&Transform, &Player)>,
+    mut window_query: Query<&mut Window, With<PrimaryWindow>>,
 ) {
     let Ok(cam_gt) = cam_query.get_single() else {
         targeted.hit = None;
@@ -85,8 +89,22 @@ pub fn update_target_and_interact(
     let dir = cam_gt.forward().as_vec3();
     targeted.hit = raycast_voxel(&world, origin, dir, MAX_REACH);
 
-    if !cursor.captured {
+    if !cursor.captured || crafting.open {
         return;
+    }
+
+    // Right-click with food in hand eats it immediately even if not looking at a block
+    if mouse.just_pressed(MouseButton::Right) {
+        if let Some(stack) = inventory.selected_stack() {
+            if let Some((hunger, warmth)) = stack.kind.food_value() {
+                if inventory.consume_selected(1) {
+                    stats.hunger = (stats.hunger + hunger).min(100.0);
+                    stats.warmth = (stats.warmth + warmth).min(100.0);
+                    toast.show(format!("Ate {}", stack.kind.display_name()));
+                    return;
+                }
+            }
+        }
     }
 
     let Some(hit) = targeted.hit else {
@@ -94,16 +112,65 @@ pub fn update_target_and_interact(
     };
 
     if mouse.just_pressed(MouseButton::Left) {
-        world.set_block(hit.block_pos, BlockType::Air);
+        let broken = world.get_block(hit.block_pos);
+        if world.set_block(hit.block_pos, BlockType::Air) {
+            unregister_placed_light(&mut commands, &mut lights, hit.block_pos);
+            if let Some((drop_kind, drop_count)) = ItemKind::drop_for_block(broken) {
+                inventory.add_item(drop_kind, drop_count);
+            }
+        }
     } else if mouse.just_pressed(MouseButton::Right) {
+        let target_block = world.get_block(hit.block_pos);
+        let player_crouching = player_query
+            .get_single()
+            .map(|(_, p)| p.crouching)
+            .unwrap_or(false);
+
+        // Interact with placed Bedroll (sleep until dawn + set home spawn)
+        if target_block == BlockType::Bedroll && !player_crouching {
+            stats.home_spawn = Some(hit.block_pos.as_vec3() + Vec3::new(0.5, 1.2, 0.5));
+            if clock.time_of_day < 0.24 || clock.time_of_day > 0.72 {
+                if clock.time_of_day > 0.72 {
+                    clock.day += 1;
+                }
+                clock.time_of_day = 0.26;
+                stats.warmth = 95.0;
+                toast.show("Rested until dawn. Home spawn updated.");
+            } else {
+                toast.show("Home spawn set. Rest on your bedroll at dusk or night.");
+            }
+            return;
+        }
+
+        // Interact with placed Campfire to open campfire crafting/cooking
+        if target_block == BlockType::Campfire && !player_crouching {
+            crafting.open = true;
+            crafting.near_campfire = true;
+            if let Ok(mut window) = window_query.get_single_mut() {
+                window.cursor_options.grab_mode = CursorGrabMode::None;
+                window.cursor_options.visible = true;
+                cursor.captured = false;
+            }
+            return;
+        }
+
+        // Place selected block from inventory
+        let Some(stack) = inventory.selected_stack() else {
+            return;
+        };
+        let Some(place_block) = stack.kind.as_block() else {
+            return;
+        };
+
         let place_pos = hit.block_pos + hit.normal;
         let blocked_by_player = player_query
             .get_single()
-            .map(|t| block_intersects_player(t.translation, place_pos))
+            .map(|(t, _)| block_intersects_player(t.translation, place_pos))
             .unwrap_or(false);
 
-        if !blocked_by_player {
-            world.set_block(place_pos, selected.block());
+        if !blocked_by_player && world.set_block(place_pos, place_block) {
+            inventory.consume_selected(1);
+            register_placed_light(&mut commands, &mut lights, place_pos, place_block);
         }
     }
 }

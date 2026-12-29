@@ -61,7 +61,18 @@ where
                         let neighbor = get_block(world_pos + face.normal_ivec());
                         if neighbor == BlockType::Air {
                             let color = block.face_color(face, world_pos);
-                            push_water_face(&mut water, local_f, face, color);
+                            push_translucent_face(&mut water, local_f, face, color, true);
+                        }
+                    }
+                    continue;
+                }
+
+                if block.is_translucent_solid() {
+                    for face in FaceDir::ALL {
+                        let neighbor = get_block(world_pos + face.normal_ivec());
+                        if neighbor != block && !neighbor.is_opaque() {
+                            let color = block.face_color(face, world_pos);
+                            push_translucent_face(&mut water, local_f, face, color, false);
                         }
                     }
                     continue;
@@ -191,12 +202,20 @@ fn push_opaque_face<F>(
     }
 }
 
-fn push_water_face(buf: &mut MeshBuffers, local_origin: Vec3, face: FaceDir, base_color: [f32; 4]) {
+fn push_translucent_face(
+    buf: &mut MeshBuffers,
+    local_origin: Vec3,
+    face: FaceDir,
+    base_color: [f32; 4],
+    lower_top: bool,
+) {
     let mut corners = face_corners(face);
-    // Lower top surface slightly so water sits naturally inside riverbanks.
-    for c in &mut corners {
-        if c[1] > 0.5 {
-            c[1] = 0.88;
+    if lower_top {
+        // Lower top surface slightly so water sits naturally inside riverbanks.
+        for c in &mut corners {
+            if c[1] > 0.5 {
+                c[1] = 0.88;
+            }
         }
     }
 

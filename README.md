@@ -11,9 +11,11 @@ No monsters or magic—just realistic nature, wildlife, and peaceful cabin build
 - **Space**: Jump / Swim up
 - **Left Shift**: Sprint
 - **Left Ctrl**: Crouch (slow + edge-safe, quieter around wildlife)
-- **Left Click**: Break targeted block
-- **Right Click**: Place selected block
-- **1–9 / Mouse Wheel**: Select block in hotbar
+- **Left Click**: Break & gather targeted block
+- **Right Click**: Place selected block, eat held food, or interact with Campfire / Bedroll
+- **1–9 / Mouse Wheel**: Select item in hotbar
+- **C / E**: Open / close Homestead Crafting menu
+- **F**: Eat best food in your pack
 - **`[` / `]` (hold)**: Rewind / fast-forward time of day
 
 ## Running

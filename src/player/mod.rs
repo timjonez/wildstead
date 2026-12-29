@@ -5,8 +5,7 @@ use bevy::prelude::*;
 
 use controller::{handle_cursor_grab, player_look, player_move, spawn_player, CursorState};
 use interaction::{
-    draw_target_wireframe, handle_hotbar_selection, update_target_and_interact, SelectedBlock,
-    TargetedBlock,
+    draw_target_wireframe, handle_hotbar_selection, update_target_and_interact, TargetedBlock,
 };
 
 pub struct PlayerPlugin;
@@ -14,7 +13,6 @@ pub struct PlayerPlugin;
 impl Plugin for PlayerPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<CursorState>()
-            .init_resource::<SelectedBlock>()
             .init_resource::<TargetedBlock>()
             .add_systems(Startup, spawn_player)
             .add_systems(

@@ -174,12 +174,33 @@ impl WorldGenerator {
             }
         }
 
-        // Pass 2: Trees (check a 3-block margin around chunk so canopies cross borders cleanly)
+        // Pass 2: Trees & berry bushes (check a 3-block margin around chunk so canopies cross borders cleanly)
         let margin = 3;
         for tx in (origin.x - margin)..(origin.x + CHUNK_SIZE_I32 + margin) {
             for tz in (origin.z - margin)..(origin.z + CHUNK_SIZE_I32 + margin) {
                 if let Some(tree) = self.tree_at(tx, tz) {
                     stamp_tree(&mut chunk, origin, tree);
+                }
+            }
+        }
+
+        // Pass 3: Scatter wild berry bushes on grassy meadows
+        for lx in 0..CHUNK_SIZE {
+            let wx = origin.x + lx as i32;
+            for lz in 0..CHUNK_SIZE {
+                let wz = origin.z + lz as i32;
+                let h = hash2d(wx, wz, self.seed.wrapping_add(777));
+                if (h & 0xFF) < 3 {
+                    let surface_y = self.terrain_height_at(wx, wz);
+                    if surface_y > SEA_LEVEL + 1 && surface_y < 42 {
+                        let bush_y = surface_y + 1;
+                        let ly = bush_y - origin.y;
+                        if (0..CHUNK_SIZE_I32).contains(&ly)
+                            && chunk.get(lx, ly as usize, lz) == BlockType::Air
+                        {
+                            chunk.set(lx, ly as usize, lz, BlockType::BerryBush);
+                        }
+                    }
                 }
             }
         }
