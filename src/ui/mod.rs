@@ -1,6 +1,7 @@
 use bevy::prelude::*;
 
 use crate::atmosphere::sky::WorldClock;
+use crate::atmosphere::weather::WeatherState;
 use crate::homestead::campfire::HomesteadStats;
 use crate::homestead::crafting::{CozyToast, CraftingMenuState, RECIPES};
 use crate::homestead::inventory::{Inventory, HOTBAR_SIZE};
@@ -16,7 +17,8 @@ impl Plugin for UiPlugin {
             Update,
             (
                 update_hotbar_ui,
-                update_status_ui,
+                update_overlay_ui,
+                update_cozy_bars_ui,
                 update_crafting_menu_ui,
                 handle_recipe_buttons,
             ),
@@ -523,11 +525,11 @@ fn update_hotbar_ui(
 }
 
 #[allow(clippy::too_many_arguments)]
-fn update_status_ui(
+fn update_overlay_ui(
     cursor: Res<CursorState>,
     world: Res<VoxelWorld>,
     clock: Res<WorldClock>,
-    stats: Res<HomesteadStats>,
+    weather: Res<WeatherState>,
     crafting: Res<CraftingMenuState>,
     toast: Res<CozyToast>,
     player_query: Query<&Transform, With<Player>>,
@@ -535,11 +537,8 @@ fn update_status_ui(
     mut crosshair_q: Query<&mut Visibility, (With<Crosshair>, Without<PauseHint>, Without<ToastPanel>)>,
     mut hint_q: Query<&mut Visibility, (With<PauseHint>, Without<Crosshair>, Without<ToastPanel>)>,
     mut toast_panel_q: Query<&mut Visibility, (With<ToastPanel>, Without<Crosshair>, Without<PauseHint>)>,
-    mut toast_text_q: Query<&mut Text, (With<ToastText>, Without<CoordsText>, Without<CozyBadgeText>)>,
-    mut coords_q: Query<&mut Text, (With<CoordsText>, Without<ToastText>, Without<CozyBadgeText>)>,
-    mut cozy_q: Query<&mut Text, (With<CozyBadgeText>, Without<CoordsText>, Without<ToastText>)>,
-    mut hunger_q: Query<&mut Node, (With<HungerBarFill>, Without<WarmthBarFill>)>,
-    mut warmth_q: Query<&mut Node, (With<WarmthBarFill>, Without<HungerBarFill>)>,
+    mut toast_text_q: Query<&mut Text, (With<ToastText>, Without<CoordsText>)>,
+    mut coords_q: Query<&mut Text, (With<CoordsText>, Without<ToastText>)>,
 ) {
     if let Ok(mut vis) = crosshair_q.get_single_mut() {
         *vis = if cursor.captured && !crafting.open {
@@ -566,6 +565,28 @@ fn update_status_ui(
         }
     }
 
+    if let (Ok(transform), Ok(mut text)) = (player_query.get_single(), coords_q.get_single_mut()) {
+        let p = transform.translation;
+        text.0 = format!(
+            "Wildstead  |  {}  |  {}  |  XYZ: {:.0}, {:.0}, {:.0}  |  Wildlife: {}  |  Chunks: {}",
+            clock.formatted_time(),
+            weather.current.display_name(),
+            p.x,
+            p.y,
+            p.z,
+            animals_query.iter().count(),
+            world.loaded_chunk_count()
+        );
+    }
+}
+
+fn update_cozy_bars_ui(
+    stats: Res<HomesteadStats>,
+    crafting: Res<CraftingMenuState>,
+    mut cozy_q: Query<&mut Text, With<CozyBadgeText>>,
+    mut hunger_q: Query<&mut Node, (With<HungerBarFill>, Without<WarmthBarFill>)>,
+    mut warmth_q: Query<&mut Node, (With<WarmthBarFill>, Without<HungerBarFill>)>,
+) {
     if let Ok(mut node) = hunger_q.get_single_mut() {
         node.width = Val::Percent(stats.hunger.clamp(0.0, 100.0));
     }
@@ -582,19 +603,6 @@ fn update_status_ui(
         } else {
             "Exploring".to_string()
         };
-    }
-
-    if let (Ok(transform), Ok(mut text)) = (player_query.get_single(), coords_q.get_single_mut()) {
-        let p = transform.translation;
-        text.0 = format!(
-            "Wildstead  |  {}  |  XYZ: {:.0}, {:.0}, {:.0}  |  Wildlife: {}  |  Chunks: {}",
-            clock.formatted_time(),
-            p.x,
-            p.y,
-            p.z,
-            animals_query.iter().count(),
-            world.loaded_chunk_count()
-        );
     }
 }
 

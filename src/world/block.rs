@@ -26,6 +26,10 @@ pub enum BlockType {
     Bedroll = 20,
     Lantern = 21,
     Glass = 22,
+    Farmland = 23,
+    CropSprout = 24,
+    CropGrowing = 25,
+    CropMature = 26,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -85,9 +89,53 @@ impl FaceDir {
 }
 
 impl BlockType {
+    pub const fn as_u8(self) -> u8 {
+        self as u8
+    }
+
+    pub const fn from_u8(v: u8) -> Option<Self> {
+        match v {
+            0 => Some(BlockType::Air),
+            1 => Some(BlockType::Grass),
+            2 => Some(BlockType::Dirt),
+            3 => Some(BlockType::Stone),
+            4 => Some(BlockType::Sand),
+            5 => Some(BlockType::Gravel),
+            6 => Some(BlockType::Water),
+            7 => Some(BlockType::OakLog),
+            8 => Some(BlockType::OakLeaves),
+            9 => Some(BlockType::PineLog),
+            10 => Some(BlockType::PineLeaves),
+            11 => Some(BlockType::BirchLog),
+            12 => Some(BlockType::BirchLeaves),
+            13 => Some(BlockType::Snow),
+            14 => Some(BlockType::TimberPlank),
+            15 => Some(BlockType::Cobblestone),
+            16 => Some(BlockType::ClayBrick),
+            17 => Some(BlockType::Thatch),
+            18 => Some(BlockType::BerryBush),
+            19 => Some(BlockType::Campfire),
+            20 => Some(BlockType::Bedroll),
+            21 => Some(BlockType::Lantern),
+            22 => Some(BlockType::Glass),
+            23 => Some(BlockType::Farmland),
+            24 => Some(BlockType::CropSprout),
+            25 => Some(BlockType::CropGrowing),
+            26 => Some(BlockType::CropMature),
+            _ => None,
+        }
+    }
+
     #[inline]
     pub const fn is_solid(self) -> bool {
-        !matches!(self, BlockType::Air | BlockType::Water)
+        !matches!(
+            self,
+            BlockType::Air
+                | BlockType::Water
+                | BlockType::CropSprout
+                | BlockType::CropGrowing
+                | BlockType::CropMature
+        )
     }
 
     #[inline]
@@ -107,7 +155,15 @@ impl BlockType {
 
     #[inline]
     pub const fn is_selectable(self) -> bool {
-        self.is_solid()
+        !matches!(self, BlockType::Air | BlockType::Water)
+    }
+
+    #[inline]
+    pub const fn is_crop(self) -> bool {
+        matches!(
+            self,
+            BlockType::CropSprout | BlockType::CropGrowing | BlockType::CropMature
+        )
     }
 
     pub const fn display_name(self) -> &'static str {
@@ -135,6 +191,10 @@ impl BlockType {
             BlockType::Bedroll => "Wool Bedroll",
             BlockType::Lantern => "Brass Lantern",
             BlockType::Glass => "Window Glass",
+            BlockType::Farmland => "Tilled Soil",
+            BlockType::CropSprout => "Wheat Sprouts",
+            BlockType::CropGrowing => "Growing Wheat",
+            BlockType::CropMature => "Ripe Wheat",
         }
     }
 
@@ -164,6 +224,10 @@ impl BlockType {
             BlockType::Bedroll => [0.62, 0.26, 0.24],
             BlockType::Lantern => [0.92, 0.74, 0.32],
             BlockType::Glass => [0.74, 0.87, 0.92],
+            BlockType::Farmland => [0.28, 0.19, 0.12],
+            BlockType::CropSprout => [0.42, 0.64, 0.24],
+            BlockType::CropGrowing => [0.48, 0.66, 0.22],
+            BlockType::CropMature => [0.85, 0.71, 0.26],
         }
     }
 

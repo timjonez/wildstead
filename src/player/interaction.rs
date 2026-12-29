@@ -7,6 +7,7 @@ use crate::homestead::campfire::{
     register_placed_light, unregister_placed_light, HomesteadStats, PlacedLightSources,
 };
 use crate::homestead::crafting::{CozyToast, CraftingMenuState};
+use crate::homestead::farming::FarmPlots;
 use crate::homestead::inventory::{Inventory, ItemKind, HOTBAR_SIZE};
 use crate::world::block::BlockType;
 use crate::world::VoxelWorld;
@@ -71,6 +72,7 @@ pub fn update_target_and_interact(
     mut inventory: ResMut<Inventory>,
     mut stats: ResMut<HomesteadStats>,
     mut lights: ResMut<PlacedLightSources>,
+    mut farms: ResMut<FarmPlots>,
     mut crafting: ResMut<CraftingMenuState>,
     mut clock: ResMut<WorldClock>,
     mut toast: ResMut<CozyToast>,
@@ -115,6 +117,12 @@ pub fn update_target_and_interact(
         let broken = world.get_block(hit.block_pos);
         if world.set_block(hit.block_pos, BlockType::Air) {
             unregister_placed_light(&mut commands, &mut lights, hit.block_pos);
+            if broken.is_crop() {
+                farms.remove(hit.block_pos);
+                if broken == BlockType::CropMature {
+                    inventory.add_item(ItemKind::WildSeeds, 2);
+                }
+            }
             if let Some((drop_kind, drop_count)) = ItemKind::drop_for_block(broken) {
                 inventory.add_item(drop_kind, drop_count);
             }
@@ -152,6 +160,26 @@ pub fn update_target_and_interact(
                 cursor.captured = false;
             }
             return;
+        }
+
+        // Plant Wild Seeds onto Grass, Dirt, or Farmland
+        if let Some(stack) = inventory.selected_stack() {
+            if stack.kind == ItemKind::WildSeeds
+                && matches!(
+                    target_block,
+                    BlockType::Grass | BlockType::Dirt | BlockType::Farmland
+                )
+            {
+                let crop_pos = hit.block_pos + IVec3::Y;
+                if world.get_block(crop_pos) == BlockType::Air {
+                    world.set_block(hit.block_pos, BlockType::Farmland);
+                    world.set_block(crop_pos, BlockType::CropSprout);
+                    farms.plant(crop_pos);
+                    inventory.consume_selected(1);
+                    toast.show("Planted Wild Seeds (grows faster in rain or near water)");
+                    return;
+                }
+            }
         }
 
         // Place selected block from inventory

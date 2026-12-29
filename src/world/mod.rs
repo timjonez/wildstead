@@ -64,6 +64,8 @@ pub struct VoxelWorld {
     visuals: HashMap<IVec3, ChunkVisuals>,
     in_flight: HashSet<IVec3>,
     dirty: HashSet<IVec3>,
+    /// Delta edits applied by the player (persisted across saves and chunk reloads).
+    pub edits: HashMap<IVec3, BlockType>,
 }
 
 impl VoxelWorld {
@@ -74,6 +76,7 @@ impl VoxelWorld {
             visuals: HashMap::new(),
             in_flight: HashSet::new(),
             dirty: HashSet::new(),
+            edits: HashMap::new(),
         }
     }
 
@@ -105,6 +108,7 @@ impl VoxelWorld {
             return false;
         }
         chunk.set(local.x as usize, local.y as usize, local.z as usize, block);
+        self.edits.insert(world_pos, block);
         self.dirty.insert(chunk_pos);
 
         // Mark neighbor chunks dirty when editing on a chunk boundary (for face culling & AO).
@@ -130,6 +134,18 @@ impl VoxelWorld {
 
     pub fn loaded_chunk_count(&self) -> usize {
         self.chunks.len()
+    }
+
+    /// Loads saved block edits and applies them to any currently loaded chunks.
+    pub fn apply_saved_edits(&mut self, edits: HashMap<IVec3, BlockType>) {
+        for (world_pos, block) in edits {
+            self.edits.insert(world_pos, block);
+            let (chunk_pos, local) = world_to_chunk(world_pos);
+            if let Some(chunk) = self.chunks.get_mut(&chunk_pos) {
+                chunk.set(local.x as usize, local.y as usize, local.z as usize, block);
+                self.dirty.insert(chunk_pos);
+            }
+        }
     }
 }
 
@@ -226,9 +242,28 @@ fn poll_chunk_gen_tasks(
     mut tasks: Query<(Entity, &mut PendingChunkGen)>,
 ) {
     for (entity, mut pending) in &mut tasks {
-        if let Some(chunk_data) = future::block_on(future::poll_once(&mut pending.task)) {
+        if let Some(mut chunk_data) = future::block_on(future::poll_once(&mut pending.task)) {
             let pos = pending.chunk_pos;
             world.in_flight.remove(&pos);
+
+            // Replay any saved player block edits inside this chunk.
+            let min = pos * CHUNK_SIZE_I32;
+            let max = min + IVec3::splat(CHUNK_SIZE_I32);
+            for (&wp, &block) in &world.edits {
+                if wp.x >= min.x
+                    && wp.x < max.x
+                    && wp.y >= min.y
+                    && wp.y < max.y
+                    && wp.z >= min.z
+                    && wp.z < max.z
+                {
+                    let lx = (wp.x - min.x) as usize;
+                    let ly = (wp.y - min.y) as usize;
+                    let lz = (wp.z - min.z) as usize;
+                    chunk_data.set(lx, ly, lz, block);
+                }
+            }
+
             world.chunks.insert(pos, chunk_data);
             world.dirty.insert(pos);
 

@@ -1,6 +1,7 @@
 mod atmosphere;
 mod homestead;
 mod player;
+mod save;
 mod ui;
 mod wildlife;
 mod world;
@@ -10,6 +11,7 @@ use bevy::prelude::*;
 use atmosphere::AtmospherePlugin;
 use homestead::HomesteadPlugin;
 use player::PlayerPlugin;
+use save::SavePlugin;
 use ui::UiPlugin;
 use wildlife::WildlifePlugin;
 use world::WorldPlugin;
@@ -30,6 +32,7 @@ fn main() {
             AtmospherePlugin,
             WildlifePlugin,
             HomesteadPlugin,
+            SavePlugin,
             UiPlugin,
         ))
         .run();
