@@ -1,6 +1,7 @@
 mod atmosphere;
 mod player;
 mod ui;
+mod wildlife;
 mod world;
 
 use bevy::prelude::*;
@@ -8,6 +9,7 @@ use bevy::prelude::*;
 use atmosphere::AtmospherePlugin;
 use player::PlayerPlugin;
 use ui::UiPlugin;
+use wildlife::WildlifePlugin;
 use world::WorldPlugin;
 
 fn main() {
@@ -20,6 +22,12 @@ fn main() {
             }),
             ..default()
         }))
-        .add_plugins((WorldPlugin, PlayerPlugin, AtmospherePlugin, UiPlugin))
+        .add_plugins((
+            WorldPlugin,
+            PlayerPlugin,
+            AtmospherePlugin,
+            WildlifePlugin,
+            UiPlugin,
+        ))
         .run();
 }

@@ -1,7 +1,9 @@
 use bevy::prelude::*;
 
+use crate::atmosphere::sky::WorldClock;
 use crate::player::controller::{CursorState, Player};
 use crate::player::interaction::SelectedBlock;
+use crate::wildlife::Animal;
 use crate::world::block::HOTBAR_BLOCKS;
 use crate::world::VoxelWorld;
 
@@ -201,7 +203,9 @@ fn update_hotbar_ui(
 fn update_status_ui(
     cursor: Res<CursorState>,
     world: Res<VoxelWorld>,
+    clock: Res<WorldClock>,
     player_query: Query<&Transform, With<Player>>,
+    animals_query: Query<&Animal>,
     mut crosshair_query: Query<&mut Visibility, (With<Crosshair>, Without<PauseHint>)>,
     mut hint_query: Query<&mut Visibility, (With<PauseHint>, Without<Crosshair>)>,
     mut coords_query: Query<&mut Text, With<CoordsText>>,
@@ -228,10 +232,12 @@ fn update_status_ui(
     ) {
         let p = transform.translation;
         text.0 = format!(
-            "Wildstead  |  XYZ: {:.0}, {:.0}, {:.0}  |  Chunks: {}",
+            "Wildstead  |  {}  |  XYZ: {:.0}, {:.0}, {:.0}  |  Wildlife: {}  |  Chunks: {}",
+            clock.formatted_time(),
             p.x,
             p.y,
             p.z,
+            animals_query.iter().count(),
             world.loaded_chunk_count()
         );
     }

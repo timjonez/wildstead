@@ -3,17 +3,18 @@
 A cozy, grounded wilderness and homesteading voxel sandbox built in Rust with Bevy.
 No monsters or magic—just realistic nature, wildlife, and peaceful cabin building.
 
-## Controls (Phase 1)
+## Controls
 
 - **Click window**: Capture mouse cursor
 - **Esc**: Release mouse cursor
 - **WASD**: Move
 - **Space**: Jump / Swim up
 - **Left Shift**: Sprint
-- **Left Ctrl**: Crouch (slow + edge-safe)
+- **Left Ctrl**: Crouch (slow + edge-safe, quieter around wildlife)
 - **Left Click**: Break targeted block
 - **Right Click**: Place selected block
 - **1–9 / Mouse Wheel**: Select block in hotbar
+- **`[` / `]` (hold)**: Rewind / fast-forward time of day
 
 ## Running
 
