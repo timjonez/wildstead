@@ -4,6 +4,7 @@ use bevy::render::render_asset::RenderAssetUsages;
 
 use super::block::{BlockType, FaceDir};
 use super::chunk::{CHUNK_SIZE, CHUNK_SIZE_I32};
+use super::textures::TileId;
 
 pub struct ChunkMeshes {
     pub opaque: Option<Mesh>,
@@ -14,6 +15,7 @@ pub struct ChunkMeshes {
 struct MeshBuffers {
     positions: Vec<[f32; 3]>,
     normals: Vec<[f32; 3]>,
+    uvs: Vec<[f32; 2]>,
     colors: Vec<[f32; 4]>,
     indices: Vec<u32>,
 }
@@ -30,13 +32,14 @@ impl MeshBuffers {
         );
         mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, self.positions);
         mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, self.normals);
+        mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, self.uvs);
         mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, self.colors);
         mesh.insert_indices(Indices::U32(self.indices));
         mesh
     }
 }
 
-/// Builds face-culled opaque (with per-vertex AO) and translucent water meshes for a chunk.
+/// Builds face-culled textured opaque (with per-vertex AO) and translucent meshes for a chunk.
 pub fn build_chunk_meshes<F>(chunk_pos: IVec3, get_block: F) -> ChunkMeshes
 where
     F: Fn(IVec3) -> BlockType,
@@ -60,8 +63,8 @@ where
                     for face in FaceDir::ALL {
                         let neighbor = get_block(world_pos + face.normal_ivec());
                         if neighbor == BlockType::Air {
-                            let color = block.face_color(face, world_pos);
-                            push_translucent_face(&mut water, local_f, face, color, true);
+                            let uvs = TileId::for_face(block, face).uvs();
+                            push_translucent_face(&mut water, local_f, face, uvs, true);
                         }
                     }
                     continue;
@@ -71,8 +74,8 @@ where
                     for face in FaceDir::ALL {
                         let neighbor = get_block(world_pos + face.normal_ivec());
                         if neighbor != block && !neighbor.is_opaque() {
-                            let color = block.face_color(face, world_pos);
-                            push_translucent_face(&mut water, local_f, face, color, false);
+                            let uvs = TileId::for_face(block, face).uvs();
+                            push_translucent_face(&mut water, local_f, face, uvs, false);
                         }
                     }
                     continue;
@@ -85,16 +88,19 @@ where
                     _ => 1.0,
                 };
 
+                let tint = block_tint_variation(world_pos, block);
+
                 for face in FaceDir::ALL {
                     let neighbor = get_block(world_pos + face.normal_ivec());
                     if !neighbor.is_opaque() || block.is_crop() {
-                        let base_color = block.face_color(face, world_pos);
+                        let uvs = TileId::for_face(block, face).uvs();
                         push_opaque_face(
                             &mut opaque,
                             local_f,
                             world_pos,
                             face,
-                            base_color,
+                            uvs,
+                            tint,
                             top_scale,
                             &get_block,
                         );
@@ -111,6 +117,7 @@ where
 }
 
 /// Vertex corners in counter-clockwise winding order looking at the face from outside.
+/// Order: `[bottom-left, bottom-right, top-right, top-left]` matching `TileId::uvs`.
 fn face_corners(face: FaceDir) -> [[f32; 3]; 4] {
     match face {
         FaceDir::PosX => [
@@ -152,12 +159,14 @@ fn face_corners(face: FaceDir) -> [[f32; 3]; 4] {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn push_opaque_face<F>(
     buf: &mut MeshBuffers,
     local_origin: Vec3,
     world_pos: IVec3,
     face: FaceDir,
-    base_color: [f32; 4],
+    uvs: [[f32; 2]; 4],
+    tint: f32,
     top_scale: f32,
     get_block: &F,
 ) where
@@ -187,7 +196,7 @@ fn push_opaque_face<F>(
             2 => 0.87,
             _ => 1.0,
         };
-        let shade = face_shade * ao_factor;
+        let shade = (face_shade * ao_factor * tint).clamp(0.0, 1.0);
 
         buf.positions.push([
             local_origin.x + corner[0],
@@ -195,12 +204,8 @@ fn push_opaque_face<F>(
             local_origin.z + corner[2],
         ]);
         buf.normals.push(normal);
-        buf.colors.push([
-            base_color[0] * shade,
-            base_color[1] * shade,
-            base_color[2] * shade,
-            base_color[3],
-        ]);
+        buf.uvs.push(uvs[i]);
+        buf.colors.push([shade, shade, shade, 1.0]);
     }
 
     // Flip quad diagonal to avoid AO interpolation artifacts.
@@ -229,7 +234,7 @@ fn push_translucent_face(
     buf: &mut MeshBuffers,
     local_origin: Vec3,
     face: FaceDir,
-    base_color: [f32; 4],
+    uvs: [[f32; 2]; 4],
     lower_top: bool,
 ) {
     let mut corners = face_corners(face);
@@ -246,19 +251,15 @@ fn push_translucent_face(
     let shade = face.shade();
     let base_idx = buf.positions.len() as u32;
 
-    for corner in corners {
+    for (i, corner) in corners.iter().enumerate() {
         buf.positions.push([
             local_origin.x + corner[0],
             local_origin.y + corner[1],
             local_origin.z + corner[2],
         ]);
         buf.normals.push(normal);
-        buf.colors.push([
-            base_color[0] * shade,
-            base_color[1] * shade,
-            base_color[2] * shade,
-            base_color[3],
-        ]);
+        buf.uvs.push(uvs[i]);
+        buf.colors.push([shade, shade, shade, 1.0]);
     }
 
     buf.indices.extend_from_slice(&[
@@ -296,4 +297,26 @@ where
     }
     let c = get_block(base + t1 + t2).is_opaque();
     3 - (s1 as u8 + s2 as u8 + c as u8)
+}
+
+/// Subtle deterministic per-block brightness variation so repeated textured tiles feel organic.
+#[inline]
+fn block_tint_variation(p: IVec3, block: BlockType) -> f32 {
+    let mut h = (p.x.wrapping_mul(374_761_393))
+        ^ (p.y.wrapping_mul(668_265_263))
+        ^ (p.z.wrapping_mul(2_147_483_647u32 as i32));
+    h = (h ^ (h >> 13)).wrapping_mul(1_274_126_177);
+    h ^= h >> 16;
+    let signed = (((h as u32) & 0xFFFF) as f32 / 65535.0) * 2.0 - 1.0;
+
+    let strength = match block {
+        BlockType::Grass
+        | BlockType::OakLeaves
+        | BlockType::PineLeaves
+        | BlockType::BirchLeaves
+        | BlockType::BerryBush => 0.055,
+        BlockType::Stone | BlockType::Cobblestone | BlockType::Gravel => 0.045,
+        _ => 0.025,
+    };
+    1.0 + signed * strength
 }
