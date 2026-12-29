@@ -27,6 +27,13 @@ pub struct WildlifeAssets {
     pub bird_breast: Handle<StandardMaterial>,
     pub bird_blue: Handle<StandardMaterial>,
     pub bird_sparrow: Handle<StandardMaterial>,
+    // Fish, Chicken, Bear
+    pub fish_body: Handle<StandardMaterial>,
+    pub fish_fin: Handle<StandardMaterial>,
+    pub chicken_cream: Handle<StandardMaterial>,
+    pub chicken_comb: Handle<StandardMaterial>,
+    pub bear_coat: Handle<StandardMaterial>,
+    pub bear_muzzle: Handle<StandardMaterial>,
 }
 
 #[derive(Component)]
@@ -83,6 +90,12 @@ pub fn setup_wildlife_assets(
         bird_breast: matte(0.76, 0.35, 0.22),
         bird_blue: matte(0.28, 0.49, 0.74),
         bird_sparrow: matte(0.52, 0.43, 0.32),
+        fish_body: matte(0.32, 0.56, 0.58),
+        fish_fin: matte(0.70, 0.52, 0.42),
+        chicken_cream: matte(0.92, 0.89, 0.82),
+        chicken_comb: matte(0.78, 0.22, 0.20),
+        bear_coat: matte(0.21, 0.16, 0.13),
+        bear_muzzle: matte(0.45, 0.36, 0.27),
     });
 }
 
@@ -97,7 +110,7 @@ pub fn spawn_animal_entity(
 ) -> Entity {
     let yaw = rng.gen_range(0.0..std::f32::consts::TAU);
     let initial_state = match species {
-        AnimalSpecies::Duck => AnimalState::Swim,
+        AnimalSpecies::Duck | AnimalSpecies::Fish => AnimalState::Swim,
         AnimalSpecies::Songbird => AnimalState::Fly,
         _ => AnimalState::Wander,
     };
@@ -138,6 +151,9 @@ pub fn spawn_animal_entity(
         AnimalSpecies::Fox => build_fox(root, assets),
         AnimalSpecies::Duck => build_duck(root, assets, is_drake),
         AnimalSpecies::Songbird => build_songbird(root, assets, bird_variant),
+        AnimalSpecies::Fish => build_fish(root, assets),
+        AnimalSpecies::Chicken => build_chicken(root, assets, rabbit_light),
+        AnimalSpecies::Bear => build_bear(root, assets),
     });
 
     entity
@@ -365,6 +381,102 @@ fn build_songbird(root: &mut ChildBuilder, a: &WildlifeAssets, variant: usize) {
             });
         }
     });
+}
+
+fn build_fish(root: &mut ChildBuilder, a: &WildlifeAssets) {
+    root.spawn((
+        BodyRoot { base_y: 0.0 },
+        Transform::IDENTITY,
+        Visibility::default(),
+    ))
+    .with_children(|body| {
+        spawn_box(body, &a.unit_cube, &a.fish_body, Vec3::ZERO, Vec3::new(0.14, 0.20, 0.44));
+        spawn_box(body, &a.unit_cube, &a.fish_fin, Vec3::new(0.0, 0.14, 0.02), Vec3::new(0.04, 0.10, 0.18));
+        spawn_box(body, &a.unit_cube, &a.fish_fin, Vec3::new(0.0, 0.0, 0.29), Vec3::new(0.05, 0.22, 0.14));
+    });
+}
+
+fn build_chicken(root: &mut ChildBuilder, a: &WildlifeAssets, speckled: bool) {
+    let coat = if speckled { &a.rabbit_light } else { &a.chicken_cream };
+    root.spawn((
+        BodyRoot { base_y: 0.28 },
+        Transform::from_xyz(0.0, 0.28, 0.0),
+        Visibility::default(),
+    ))
+    .with_children(|body| {
+        spawn_box(body, &a.unit_cube, coat, Vec3::ZERO, Vec3::new(0.26, 0.24, 0.34));
+        spawn_box(body, &a.unit_cube, coat, Vec3::new(0.0, 0.09, 0.19), Vec3::new(0.14, 0.14, 0.10));
+
+        body.spawn((
+            HeadPivot { base_pitch: 0.0 },
+            Transform::from_xyz(0.0, 0.14, -0.16),
+            Visibility::default(),
+        ))
+        .with_children(|head| {
+            spawn_box(head, &a.unit_cube, coat, Vec3::new(0.0, 0.09, -0.02), Vec3::new(0.16, 0.16, 0.16));
+            spawn_box(head, &a.unit_cube, &a.chicken_comb, Vec3::new(0.0, 0.19, -0.02), Vec3::new(0.05, 0.07, 0.10));
+            spawn_box(head, &a.unit_cube, &a.duck_bill, Vec3::new(0.0, 0.07, -0.13), Vec3::new(0.07, 0.05, 0.08));
+        });
+    });
+
+    for (x, phase) in [(-0.07, 0.0), (0.07, std::f32::consts::PI)] {
+        root.spawn((
+            LegPivot {
+                phase_offset: phase,
+                swing_scale: 0.65,
+            },
+            Transform::from_xyz(x, 0.18, 0.0),
+            Visibility::default(),
+        ))
+        .with_children(|leg| {
+            spawn_box(leg, &a.unit_cube, &a.duck_bill, Vec3::new(0.0, -0.09, 0.0), Vec3::new(0.05, 0.18, 0.05));
+        });
+    }
+}
+
+fn build_bear(root: &mut ChildBuilder, a: &WildlifeAssets) {
+    root.spawn((
+        BodyRoot { base_y: 0.72 },
+        Transform::from_xyz(0.0, 0.72, 0.0),
+        Visibility::default(),
+    ))
+    .with_children(|body| {
+        spawn_box(body, &a.unit_cube, &a.bear_coat, Vec3::ZERO, Vec3::new(0.76, 0.62, 1.24));
+        spawn_box(body, &a.unit_cube, &a.bear_coat, Vec3::new(0.0, 0.05, 0.65), Vec3::new(0.16, 0.16, 0.12));
+
+        body.spawn((
+            HeadPivot { base_pitch: 0.0 },
+            Transform::from_xyz(0.0, 0.10, -0.62),
+            Visibility::default(),
+        ))
+        .with_children(|head| {
+            spawn_box(head, &a.unit_cube, &a.bear_coat, Vec3::new(0.0, 0.04, -0.16), Vec3::new(0.46, 0.42, 0.42));
+            spawn_box(head, &a.unit_cube, &a.bear_muzzle, Vec3::new(0.0, -0.03, -0.40), Vec3::new(0.24, 0.20, 0.20));
+            spawn_box(head, &a.unit_cube, &a.dark_hoof, Vec3::new(0.0, 0.02, -0.51), Vec3::new(0.10, 0.08, 0.05));
+            spawn_box(head, &a.unit_cube, &a.bear_coat, Vec3::new(-0.19, 0.27, -0.12), Vec3::new(0.12, 0.12, 0.08));
+            spawn_box(head, &a.unit_cube, &a.bear_coat, Vec3::new(0.19, 0.27, -0.12), Vec3::new(0.12, 0.12, 0.08));
+        });
+    });
+
+    let legs = [
+        (Vec3::new(-0.24, 0.48, -0.40), 0.0),
+        (Vec3::new(0.24, 0.48, -0.40), std::f32::consts::PI),
+        (Vec3::new(-0.24, 0.48, 0.40), std::f32::consts::PI),
+        (Vec3::new(0.24, 0.48, 0.40), 0.0),
+    ];
+    for (hip, phase) in legs {
+        root.spawn((
+            LegPivot {
+                phase_offset: phase,
+                swing_scale: 0.50,
+            },
+            Transform::from_translation(hip),
+            Visibility::default(),
+        ))
+        .with_children(|leg| {
+            spawn_box(leg, &a.unit_cube, &a.bear_coat, Vec3::new(0.0, -0.24, 0.0), Vec3::new(0.22, 0.48, 0.22));
+        });
+    }
 }
 
 /// Drives procedural leg cycles, grazing head dips, rabbit hops, duck water bobbing, and wing flaps.

@@ -15,6 +15,9 @@ pub enum ItemKind {
     WildSeeds,
     Wheat,
     WarmBread,
+    FishingRod,
+    RawFish,
+    GrilledFish,
 }
 
 impl ItemKind {
@@ -28,6 +31,9 @@ impl ItemKind {
             ItemKind::WildSeeds => (5, 0),
             ItemKind::Wheat => (6, 0),
             ItemKind::WarmBread => (7, 0),
+            ItemKind::FishingRod => (8, 0),
+            ItemKind::RawFish => (9, 0),
+            ItemKind::GrilledFish => (10, 0),
         }
     }
 
@@ -44,6 +50,9 @@ impl ItemKind {
             5 => Some(ItemKind::WildSeeds),
             6 => Some(ItemKind::Wheat),
             7 => Some(ItemKind::WarmBread),
+            8 => Some(ItemKind::FishingRod),
+            9 => Some(ItemKind::RawFish),
+            10 => Some(ItemKind::GrilledFish),
             _ => None,
         }
     }
@@ -58,6 +67,9 @@ impl ItemKind {
             ItemKind::WildSeeds => "Wild Seeds",
             ItemKind::Wheat => "Golden Wheat",
             ItemKind::WarmBread => "Warm Bread",
+            ItemKind::FishingRod => "Fishing Rod",
+            ItemKind::RawFish => "River Trout",
+            ItemKind::GrilledFish => "Grilled Trout",
         }
     }
 
@@ -71,6 +83,9 @@ impl ItemKind {
             ItemKind::WildSeeds => [0.66, 0.58, 0.30],
             ItemKind::Wheat => [0.88, 0.74, 0.28],
             ItemKind::WarmBread => [0.78, 0.54, 0.26],
+            ItemKind::FishingRod => [0.54, 0.42, 0.28],
+            ItemKind::RawFish => [0.34, 0.60, 0.64],
+            ItemKind::GrilledFish => [0.74, 0.48, 0.28],
         }
     }
 
@@ -86,6 +101,7 @@ impl ItemKind {
         match self {
             ItemKind::WildBerries => Some((14.0, 2.0)),
             ItemKind::RoastedBerries => Some((30.0, 12.0)),
+            ItemKind::GrilledFish => Some((42.0, 16.0)),
             ItemKind::WarmBread => Some((45.0, 18.0)),
             ItemKind::HeartyStew => Some((55.0, 26.0)),
             _ => None,
@@ -306,6 +322,7 @@ impl Inventory {
         for candidate in [
             ItemKind::HeartyStew,
             ItemKind::WarmBread,
+            ItemKind::GrilledFish,
             ItemKind::RoastedBerries,
             ItemKind::WildBerries,
         ] {

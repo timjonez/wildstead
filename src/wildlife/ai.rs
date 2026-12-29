@@ -67,6 +67,19 @@ pub fn update_wildlife_ai(
                 );
                 continue;
             }
+            AnimalSpecies::Fish => {
+                update_fish(
+                    &mut animal,
+                    &mut transform,
+                    &world,
+                    player_pos,
+                    horiz_dist_to_player,
+                    spook_radius,
+                    dt,
+                    &mut rng,
+                );
+                continue;
+            }
             _ => {}
         }
 
@@ -136,6 +149,8 @@ pub fn update_wildlife_ai(
                     let graze_chance = match animal.species {
                         AnimalSpecies::Deer => 0.58,
                         AnimalSpecies::Rabbit => 0.45,
+                        AnimalSpecies::Chicken => 0.65,
+                        AnimalSpecies::Bear => 0.35,
                         AnimalSpecies::Fox => 0.15,
                         _ => 0.0,
                     };
@@ -283,6 +298,61 @@ fn update_duck(
     // Float smoothly at water surface
     let water_y = SEA_LEVEL as f32 + 0.80;
     transform.translation.y = transform.translation.y.lerp(water_y, (6.0 * dt).min(1.0));
+}
+
+#[allow(clippy::too_many_arguments)]
+fn update_fish(
+    animal: &mut Animal,
+    transform: &mut Transform,
+    world: &VoxelWorld,
+    player_pos: Vec3,
+    horiz_dist_to_player: f32,
+    spook_radius: f32,
+    dt: f32,
+    rng: &mut impl Rng,
+) {
+    let pos = transform.translation;
+    animal.state_timer -= dt;
+
+    if horiz_dist_to_player < spook_radius {
+        animal.state = AnimalState::Flee;
+        animal.state_timer = 2.0;
+        let away = Vec2::new(pos.x - player_pos.x, pos.z - player_pos.z).normalize_or_zero();
+        if away != Vec2::ZERO {
+            animal.target_yaw = (-away.x).atan2(-away.y);
+        }
+    } else if animal.state_timer <= 0.0 {
+        animal.state = AnimalState::Swim;
+        animal.state_timer = rng.gen_range(2.0..5.0);
+        animal.target_yaw = animal.yaw + rng.gen_range(-1.8..1.8);
+    }
+
+    animal.yaw = lerp_angle(animal.yaw, animal.target_yaw, (5.0 * dt).min(1.0));
+    transform.rotation = Quat::from_rotation_y(animal.yaw);
+
+    let speed = if animal.state == AnimalState::Flee {
+        animal.species.flee_speed()
+    } else {
+        animal.species.walk_speed()
+    };
+
+    let forward = Vec3::new(-animal.yaw.sin(), 0.0, -animal.yaw.cos());
+    let next_xz = pos + forward * speed * dt;
+    let probe = IVec3::new(next_xz.x.floor() as i32, SEA_LEVEL - 1, next_xz.z.floor() as i32);
+
+    if world.get_block(probe).is_liquid() {
+        transform.translation.x = next_xz.x;
+        transform.translation.z = next_xz.z;
+        animal.velocity.x = forward.x * speed;
+        animal.velocity.z = forward.z * speed;
+    } else {
+        animal.target_yaw = animal.yaw + rng.gen_range(1.7..3.0);
+        animal.velocity.x = 0.0;
+        animal.velocity.z = 0.0;
+    }
+
+    let swim_y = SEA_LEVEL as f32 - 0.55;
+    transform.translation.y = transform.translation.y.lerp(swim_y, (4.0 * dt).min(1.0));
 }
 
 fn update_songbird(

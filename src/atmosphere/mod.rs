@@ -1,8 +1,10 @@
+pub mod ambient;
 pub mod sky;
 pub mod weather;
 
 use bevy::prelude::*;
 
+use ambient::{animate_ambient_particles, setup_ambient_particles};
 use sky::{advance_clock, setup_sky, update_sky_and_lighting, WorldClock};
 use weather::{animate_weather_particles, setup_weather_particles, update_weather, WeatherState};
 
@@ -17,7 +19,10 @@ impl Plugin for AtmospherePlugin {
                 color: Color::srgb(0.84, 0.90, 0.96),
                 brightness: 380.0,
             })
-            .add_systems(Startup, (setup_sky, setup_weather_particles))
+            .add_systems(
+                Startup,
+                (setup_sky, setup_weather_particles, setup_ambient_particles),
+            )
             .add_systems(
                 Update,
                 (
@@ -25,6 +30,7 @@ impl Plugin for AtmospherePlugin {
                     update_weather,
                     update_sky_and_lighting,
                     animate_weather_particles,
+                    animate_ambient_particles,
                 )
                     .chain(),
             );
