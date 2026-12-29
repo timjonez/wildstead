@@ -40,6 +40,7 @@ impl Default for AutoSaveTimer {
 pub struct SaveSnapshot {
     pub day: u32,
     pub time_of_day: f32,
+    pub season_offset: u32,
     pub weather: u8,
     pub player_pos: Vec3,
     pub player_yaw: f32,
@@ -58,7 +59,10 @@ pub fn serialize_snapshot(s: &SaveSnapshot) -> String {
     let mut out = String::with_capacity(2048);
     out.push_str(SAVE_HEADER);
     out.push('\n');
-    out.push_str(&format!("CLOCK {} {}\n", s.day, s.time_of_day));
+    out.push_str(&format!(
+        "CLOCK {} {} {}\n",
+        s.day, s.time_of_day, s.season_offset
+    ));
     out.push_str(&format!("WEATHER {}\n", s.weather));
     out.push_str(&format!(
         "PLAYER {} {} {} {} {}\n",
@@ -121,6 +125,9 @@ pub fn deserialize_snapshot(text: &str) -> Option<SaveSnapshot> {
             "CLOCK" if parts.len() >= 3 => {
                 snap.day = parts[1].parse().unwrap_or(1);
                 snap.time_of_day = parts[2].parse().unwrap_or(0.32);
+                if parts.len() >= 4 {
+                    snap.season_offset = parts[3].parse().unwrap_or(0);
+                }
             }
             "WEATHER" if parts.len() >= 2 => {
                 snap.weather = parts[1].parse().unwrap_or(0);
@@ -226,6 +233,7 @@ fn load_world_on_startup(
 
     clock.day = snap.day;
     clock.time_of_day = snap.time_of_day;
+    clock.season_offset = snap.season_offset;
     weather.current = WeatherKind::from_u8(snap.weather);
 
     inventory.selected_slot = snap.selected_slot;
@@ -283,6 +291,7 @@ fn handle_manual_and_auto_save(
     let snapshot = SaveSnapshot {
         day: clock.day,
         time_of_day: clock.time_of_day,
+        season_offset: clock.season_offset,
         weather: weather.current.as_u8(),
         player_pos: transform.translation,
         player_yaw: player.yaw,

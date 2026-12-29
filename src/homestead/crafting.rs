@@ -98,6 +98,21 @@ pub const RECIPES: &[Recipe] = &[
         needs_campfire: true,
     },
     Recipe {
+        name: "Fishing Rod",
+        ingredients: &[
+            (ItemKind::Block(BlockType::OakLog), 2),
+            (ItemKind::PlantFiber, 2),
+        ],
+        output: (ItemKind::FishingRod, 1),
+        needs_campfire: false,
+    },
+    Recipe {
+        name: "Grilled Trout (Fire)",
+        ingredients: &[(ItemKind::RawFish, 1)],
+        output: (ItemKind::GrilledFish, 1),
+        needs_campfire: true,
+    },
+    Recipe {
         name: "Hearty Stew (Fire)",
         ingredients: &[(ItemKind::WildBerries, 3), (ItemKind::PlantFiber, 1)],
         output: (ItemKind::HeartyStew, 1),

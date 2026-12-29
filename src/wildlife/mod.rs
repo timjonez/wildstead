@@ -34,6 +34,9 @@ pub enum AnimalSpecies {
     Fox,
     Duck,
     Songbird,
+    Fish,
+    Chicken,
+    Bear,
 }
 
 impl AnimalSpecies {
@@ -44,6 +47,9 @@ impl AnimalSpecies {
             AnimalSpecies::Fox => 0.28,
             AnimalSpecies::Duck => 0.24,
             AnimalSpecies::Songbird => 0.16,
+            AnimalSpecies::Fish => 0.18,
+            AnimalSpecies::Chicken => 0.22,
+            AnimalSpecies::Bear => 0.58,
         }
     }
 
@@ -54,6 +60,9 @@ impl AnimalSpecies {
             AnimalSpecies::Fox => 0.65,
             AnimalSpecies::Duck => 0.50,
             AnimalSpecies::Songbird => 0.30,
+            AnimalSpecies::Fish => 0.24,
+            AnimalSpecies::Chicken => 0.52,
+            AnimalSpecies::Bear => 1.25,
         }
     }
 
@@ -64,6 +73,9 @@ impl AnimalSpecies {
             AnimalSpecies::Fox => 2.4,
             AnimalSpecies::Duck => 1.25,
             AnimalSpecies::Songbird => 5.4,
+            AnimalSpecies::Fish => 1.75,
+            AnimalSpecies::Chicken => 1.35,
+            AnimalSpecies::Bear => 1.55,
         }
     }
 
@@ -74,6 +86,9 @@ impl AnimalSpecies {
             AnimalSpecies::Fox => 5.8,
             AnimalSpecies::Duck => 2.6,
             AnimalSpecies::Songbird => 7.5,
+            AnimalSpecies::Fish => 4.2,
+            AnimalSpecies::Chicken => 3.4,
+            AnimalSpecies::Bear => 3.8,
         }
     }
 
@@ -84,6 +99,9 @@ impl AnimalSpecies {
             AnimalSpecies::Fox => 8.0,
             AnimalSpecies::Duck => 5.5,
             AnimalSpecies::Songbird => 6.0,
+            AnimalSpecies::Fish => 4.5,
+            AnimalSpecies::Chicken => 4.2,
+            AnimalSpecies::Bear => 6.5,
         }
     }
 }

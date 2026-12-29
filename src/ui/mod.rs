@@ -205,10 +205,10 @@ fn setup_hud(mut commands: Commands) {
                 overlay
                     .spawn((
                         Node {
-                            width: Val::Px(470.0),
-                            padding: UiRect::all(Val::Px(18.0)),
+                            width: Val::Px(480.0),
+                            padding: UiRect::all(Val::Px(14.0)),
                             flex_direction: FlexDirection::Column,
-                            row_gap: Val::Px(8.0),
+                            row_gap: Val::Px(5.0),
                             border: UiRect::all(Val::Px(1.5)),
                             ..default()
                         },
@@ -242,7 +242,7 @@ fn setup_hud(mut commands: Commands) {
                                     RecipeButton(idx),
                                     Node {
                                         width: Val::Percent(100.0),
-                                        padding: UiRect::axes(Val::Px(10.0), Val::Px(7.0)),
+                                        padding: UiRect::axes(Val::Px(10.0), Val::Px(5.0)),
                                         flex_direction: FlexDirection::Row,
                                         align_items: AlignItems::Center,
                                         justify_content: JustifyContent::SpaceBetween,

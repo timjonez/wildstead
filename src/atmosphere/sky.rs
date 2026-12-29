@@ -4,6 +4,7 @@ use bevy::prelude::*;
 use rand::rngs::StdRng;
 use rand::{Rng, SeedableRng};
 
+use crate::homestead::crafting::{CozyToast, CraftingMenuState};
 use crate::player::controller::PlayerCamera;
 
 use super::weather::WeatherState;
@@ -12,6 +13,44 @@ const SKY_BODY_DISTANCE: f32 = 175.0;
 const STAR_DISTANCE: f32 = 190.0;
 const STAR_COUNT: usize = 160;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Season {
+    Spring,
+    Summer,
+    Autumn,
+    Winter,
+}
+
+impl Season {
+    pub const fn display_name(self) -> &'static str {
+        match self {
+            Season::Spring => "Spring",
+            Season::Summer => "Summer",
+            Season::Autumn => "Autumn",
+            Season::Winter => "Winter",
+        }
+    }
+
+    pub const fn from_index(idx: u32) -> Self {
+        match idx % 4 {
+            0 => Season::Spring,
+            1 => Season::Summer,
+            2 => Season::Autumn,
+            _ => Season::Winter,
+        }
+    }
+
+    /// Subtle natural daylight tint multiplier per season.
+    pub const fn light_tint(self) -> Vec3 {
+        match self {
+            Season::Spring => Vec3::new(0.98, 1.0, 0.97),
+            Season::Summer => Vec3::new(1.0, 0.99, 0.95),
+            Season::Autumn => Vec3::new(1.03, 0.94, 0.86),
+            Season::Winter => Vec3::new(0.92, 0.96, 1.04),
+        }
+    }
+}
+
 #[derive(Resource)]
 pub struct WorldClock {
     /// Normalized time of day in `[0.0, 1.0)`:
@@ -19,6 +58,7 @@ pub struct WorldClock {
     pub time_of_day: f32,
     pub day: u32,
     pub day_length_secs: f32,
+    pub season_offset: u32,
 }
 
 impl Default for WorldClock {
@@ -27,11 +67,16 @@ impl Default for WorldClock {
             time_of_day: 0.32, // Crisp morning (~07:40)
             day: 1,
             day_length_secs: 600.0, // 10 real minutes per full day
+            season_offset: 0,
         }
     }
 }
 
 impl WorldClock {
+    pub fn season(&self) -> Season {
+        let cycle = (self.day.saturating_sub(1) / 3) + self.season_offset;
+        Season::from_index(cycle)
+    }
     /// Sun elevation angle in radians (`0` at sunrise, `PI/2` at noon, `PI` at sunset).
     pub fn sun_angle(&self) -> f32 {
         (self.time_of_day - 0.25) * TAU
@@ -77,7 +122,14 @@ impl WorldClock {
         let total_minutes = (self.time_of_day * 24.0 * 60.0).floor() as u32 % (24 * 60);
         let hours = total_minutes / 60;
         let minutes = total_minutes % 60;
-        format!("Day {} • {:02}:{:02} ({})", self.day, hours, minutes, self.phase_name())
+        format!(
+            "{} • Day {} • {:02}:{:02} ({})",
+            self.season().display_name(),
+            self.day,
+            hours,
+            minutes,
+            self.phase_name()
+        )
     }
 }
 
@@ -183,9 +235,16 @@ pub fn setup_sky(
 pub fn advance_clock(
     time: Res<Time>,
     keys: Res<ButtonInput<KeyCode>>,
+    crafting: Res<CraftingMenuState>,
     mut clock: ResMut<WorldClock>,
+    mut toast: ResMut<CozyToast>,
 ) {
     let mut dt_days = time.delta_secs() / clock.day_length_secs;
+
+    if !crafting.open && keys.just_pressed(KeyCode::KeyN) {
+        clock.season_offset = (clock.season_offset + 1) % 4;
+        toast.show(format!("Season: {}", clock.season().display_name()));
+    }
 
     // Optional debug/photo controls: hold ] to fast-forward, [ to rewind.
     if keys.pressed(KeyCode::BracketRight) {
@@ -251,7 +310,8 @@ pub fn update_sky_and_lighting(
         if is_day {
             let sun_day_col = Vec3::new(1.0, 0.96, 0.89);
             let sun_gold_col = Vec3::new(1.0, 0.72, 0.44);
-            let c = sun_day_col.lerp(sun_gold_col, golden_t * 0.8);
+            let tint = clock.season().light_tint();
+            let c = (sun_day_col.lerp(sun_gold_col, golden_t * 0.8) * tint).clamp(Vec3::ZERO, Vec3::ONE);
             light.color = Color::srgb(c.x, c.y, c.z);
             light.illuminance = ((1_800.0 + day_t * 15_500.0) * (1.0 - cloud * 0.52)).max(1_200.0);
         } else {

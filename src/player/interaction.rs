@@ -95,9 +95,30 @@ pub fn update_target_and_interact(
         return;
     }
 
-    // Right-click with food in hand eats it immediately even if not looking at a block
+    // Right-click with food in hand eats it immediately; FishingRod casts into water
     if mouse.just_pressed(MouseButton::Right) {
         if let Some(stack) = inventory.selected_stack() {
+            if stack.kind == ItemKind::FishingRod {
+                // Cast along camera ray to check if aiming at water within 8 blocks
+                let mut hit_water = false;
+                for step in 1..=16 {
+                    let probe = (origin + dir * (step as f32 * 0.5)).floor().as_ivec3();
+                    if world.get_block(probe).is_liquid() {
+                        hit_water = true;
+                        break;
+                    }
+                    if world.get_block(probe).is_solid() {
+                        break;
+                    }
+                }
+                if hit_water {
+                    inventory.add_item(ItemKind::RawFish, 1);
+                    toast.show("Caught a fresh River Trout! Cook it by a campfire.");
+                } else {
+                    toast.show("Aim at a lake or river to fish.");
+                }
+                return;
+            }
             if let Some((hunger, warmth)) = stack.kind.food_value() {
                 if inventory.consume_selected(1) {
                     stats.hunger = (stats.hunger + hunger).min(100.0);

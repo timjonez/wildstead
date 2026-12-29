@@ -15,6 +15,9 @@ const MAX_RABBITS: usize = 10;
 const MAX_FOXES: usize = 5;
 const MAX_DUCKS: usize = 8;
 const MAX_SONGBIRDS: usize = 12;
+const MAX_FISH: usize = 12;
+const MAX_CHICKENS: usize = 7;
+const MAX_BEARS: usize = 3;
 
 const SPAWN_MIN_DIST: f32 = 16.0;
 const SPAWN_MAX_DIST: f32 = 54.0;
@@ -58,6 +61,9 @@ pub fn spawn_wildlife_around_player(
     let mut foxes = 0;
     let mut ducks = 0;
     let mut birds = 0;
+    let mut fish = 0;
+    let mut chickens = 0;
+    let mut bears = 0;
     for a in &animals_q {
         match a.species {
             AnimalSpecies::Deer => deer += 1,
@@ -65,6 +71,9 @@ pub fn spawn_wildlife_around_player(
             AnimalSpecies::Fox => foxes += 1,
             AnimalSpecies::Duck => ducks += 1,
             AnimalSpecies::Songbird => birds += 1,
+            AnimalSpecies::Fish => fish += 1,
+            AnimalSpecies::Chicken => chickens += 1,
+            AnimalSpecies::Bear => bears += 1,
         }
     }
 
@@ -100,19 +109,30 @@ pub fn spawn_wildlife_around_player(
             continue;
         };
 
-        // Ducks on water
-        if surface_block == BlockType::Water && ducks < MAX_DUCKS {
-            let spawn_pos = Vec3::new(wx as f32 + 0.5, surface_y as f32 + 0.80, wz as f32 + 0.5);
-            spawn_animal_entity(&mut commands, &assets, AnimalSpecies::Duck, spawn_pos, 0, &mut rng);
-            ducks += 1;
-            continue;
+        // Ducks on water & Fish beneath the surface
+        if surface_block == BlockType::Water {
+            if fish < MAX_FISH && world.get_block(IVec3::new(wx, surface_y - 1, wz)).is_liquid() && rng.gen_bool(0.55) {
+                let spawn_pos = Vec3::new(wx as f32 + 0.5, surface_y as f32 - 0.55, wz as f32 + 0.5);
+                spawn_animal_entity(&mut commands, &assets, AnimalSpecies::Fish, spawn_pos, 0, &mut rng);
+                fish += 1;
+                continue;
+            }
+            if ducks < MAX_DUCKS {
+                let spawn_pos = Vec3::new(wx as f32 + 0.5, surface_y as f32 + 0.80, wz as f32 + 0.5);
+                spawn_animal_entity(&mut commands, &assets, AnimalSpecies::Duck, spawn_pos, 0, &mut rng);
+                ducks += 1;
+                continue;
+            }
         }
 
         // Land wildlife on grass or dirt
         if matches!(surface_block, BlockType::Grass | BlockType::Dirt) {
             let base_pos = Vec3::new(wx as f32 + 0.5, surface_y as f32 + 1.0, wz as f32 + 0.5);
 
-            if deer < MAX_DEER && rng.gen_bool(0.35) {
+            if bears < MAX_BEARS && surface_y >= 31 && rng.gen_bool(0.18) {
+                spawn_animal_entity(&mut commands, &assets, AnimalSpecies::Bear, base_pos, 0, &mut rng);
+                bears += 1;
+            } else if deer < MAX_DEER && rng.gen_bool(0.32) {
                 let herd_id = spawner.next_herd_id;
                 spawner.next_herd_id += 1;
                 let herd_size = rng.gen_range(2..=3).min(MAX_DEER - deer);
@@ -127,6 +147,9 @@ pub fn spawn_wildlife_around_player(
                         }
                     }
                 }
+            } else if chickens < MAX_CHICKENS && rng.gen_bool(0.35) {
+                spawn_animal_entity(&mut commands, &assets, AnimalSpecies::Chicken, base_pos, 0, &mut rng);
+                chickens += 1;
             } else if rabbits < MAX_RABBITS && rng.gen_bool(0.55) {
                 spawn_animal_entity(&mut commands, &assets, AnimalSpecies::Rabbit, base_pos, 0, &mut rng);
                 rabbits += 1;
