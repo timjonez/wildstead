@@ -2,6 +2,7 @@ pub mod block;
 pub mod chunk;
 pub mod gen;
 pub mod mesh;
+pub mod textures;
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -14,6 +15,7 @@ use block::BlockType;
 use chunk::{world_to_chunk, ChunkData, CHUNK_SIZE_I32};
 use gen::WorldGenerator;
 use mesh::build_chunk_meshes;
+use textures::build_voxel_atlas_image;
 
 const RENDER_DISTANCE_XZ: i32 = 5;
 const MIN_CHUNK_Y: i32 = 0;
@@ -149,9 +151,16 @@ impl VoxelWorld {
     }
 }
 
-fn setup_world_materials(mut commands: Commands, mut materials: ResMut<Assets<StandardMaterial>>) {
+fn setup_world_materials(
+    mut commands: Commands,
+    mut images: ResMut<Assets<Image>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+) {
+    let atlas = images.add(build_voxel_atlas_image());
+
     let opaque = materials.add(StandardMaterial {
         base_color: Color::WHITE,
+        base_color_texture: Some(atlas.clone()),
         perceptual_roughness: 0.92,
         metallic: 0.0,
         reflectance: 0.15,
@@ -160,6 +169,7 @@ fn setup_world_materials(mut commands: Commands, mut materials: ResMut<Assets<St
 
     let water = materials.add(StandardMaterial {
         base_color: Color::WHITE,
+        base_color_texture: Some(atlas),
         alpha_mode: AlphaMode::Blend,
         perceptual_roughness: 0.18,
         metallic: 0.0,
