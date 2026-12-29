@@ -74,6 +74,12 @@ pub const RECIPES: &[Recipe] = &[
         needs_campfire: false,
     },
     Recipe {
+        name: "Wild Seeds",
+        ingredients: &[(ItemKind::PlantFiber, 2)],
+        output: (ItemKind::WildSeeds, 3),
+        needs_campfire: false,
+    },
+    Recipe {
         name: "Window Glass (Fire)",
         ingredients: &[(ItemKind::Block(BlockType::Sand), 2)],
         output: (ItemKind::Block(BlockType::Glass), 4),
@@ -83,6 +89,12 @@ pub const RECIPES: &[Recipe] = &[
         name: "Roasted Berries (Fire)",
         ingredients: &[(ItemKind::WildBerries, 2)],
         output: (ItemKind::RoastedBerries, 2),
+        needs_campfire: true,
+    },
+    Recipe {
+        name: "Warm Bread (Fire)",
+        ingredients: &[(ItemKind::Wheat, 2)],
+        output: (ItemKind::WarmBread, 1),
         needs_campfire: true,
     },
     Recipe {

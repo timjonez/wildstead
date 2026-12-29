@@ -12,9 +12,42 @@ pub enum ItemKind {
     RoastedBerries,
     HeartyStew,
     PlantFiber,
+    WildSeeds,
+    Wheat,
+    WarmBread,
 }
 
 impl ItemKind {
+    pub const fn encode(self) -> (u8, u8) {
+        match self {
+            ItemKind::Block(b) => (0, b.as_u8()),
+            ItemKind::WildBerries => (1, 0),
+            ItemKind::RoastedBerries => (2, 0),
+            ItemKind::HeartyStew => (3, 0),
+            ItemKind::PlantFiber => (4, 0),
+            ItemKind::WildSeeds => (5, 0),
+            ItemKind::Wheat => (6, 0),
+            ItemKind::WarmBread => (7, 0),
+        }
+    }
+
+    pub const fn decode(tag: u8, sub: u8) -> Option<Self> {
+        match tag {
+            0 => match BlockType::from_u8(sub) {
+                Some(b) => Some(ItemKind::Block(b)),
+                None => None,
+            },
+            1 => Some(ItemKind::WildBerries),
+            2 => Some(ItemKind::RoastedBerries),
+            3 => Some(ItemKind::HeartyStew),
+            4 => Some(ItemKind::PlantFiber),
+            5 => Some(ItemKind::WildSeeds),
+            6 => Some(ItemKind::Wheat),
+            7 => Some(ItemKind::WarmBread),
+            _ => None,
+        }
+    }
+
     pub const fn display_name(self) -> &'static str {
         match self {
             ItemKind::Block(b) => b.display_name(),
@@ -22,6 +55,9 @@ impl ItemKind {
             ItemKind::RoastedBerries => "Roasted Berries",
             ItemKind::HeartyStew => "Hearty Stew",
             ItemKind::PlantFiber => "Plant Fiber",
+            ItemKind::WildSeeds => "Wild Seeds",
+            ItemKind::Wheat => "Golden Wheat",
+            ItemKind::WarmBread => "Warm Bread",
         }
     }
 
@@ -32,6 +68,9 @@ impl ItemKind {
             ItemKind::RoastedBerries => [0.72, 0.25, 0.28],
             ItemKind::HeartyStew => [0.76, 0.44, 0.20],
             ItemKind::PlantFiber => [0.56, 0.62, 0.32],
+            ItemKind::WildSeeds => [0.66, 0.58, 0.30],
+            ItemKind::Wheat => [0.88, 0.74, 0.28],
+            ItemKind::WarmBread => [0.78, 0.54, 0.26],
         }
     }
 
@@ -47,6 +86,7 @@ impl ItemKind {
         match self {
             ItemKind::WildBerries => Some((14.0, 2.0)),
             ItemKind::RoastedBerries => Some((30.0, 12.0)),
+            ItemKind::WarmBread => Some((45.0, 18.0)),
             ItemKind::HeartyStew => Some((55.0, 26.0)),
             _ => None,
         }
@@ -56,12 +96,14 @@ impl ItemKind {
     pub const fn drop_for_block(block: BlockType) -> Option<(ItemKind, u32)> {
         match block {
             BlockType::Air | BlockType::Water => None,
-            BlockType::Grass => Some((ItemKind::Block(BlockType::Dirt), 1)),
+            BlockType::Grass | BlockType::Farmland => Some((ItemKind::Block(BlockType::Dirt), 1)),
             BlockType::Stone => Some((ItemKind::Block(BlockType::Cobblestone), 1)),
             BlockType::OakLeaves | BlockType::PineLeaves | BlockType::BirchLeaves => {
                 Some((ItemKind::PlantFiber, 1))
             }
             BlockType::BerryBush => Some((ItemKind::WildBerries, 2)),
+            BlockType::CropSprout | BlockType::CropGrowing => Some((ItemKind::WildSeeds, 1)),
+            BlockType::CropMature => Some((ItemKind::Wheat, 2)),
             other => Some((ItemKind::Block(other), 1)),
         }
     }
@@ -117,11 +159,14 @@ impl Default for Inventory {
                     count: 4,
                 }),
                 Some(ItemStack {
-                    kind: ItemKind::WildBerries,
-                    count: 6,
+                    kind: ItemKind::WildSeeds,
+                    count: 8,
                 }),
             ],
-            bag: Vec::new(),
+            bag: vec![ItemStack {
+                kind: ItemKind::WildBerries,
+                count: 6,
+            }],
             selected_slot: 0,
         }
     }
@@ -260,6 +305,7 @@ impl Inventory {
     pub fn eat_best_food(&mut self) -> Option<(&'static str, f32, f32)> {
         for candidate in [
             ItemKind::HeartyStew,
+            ItemKind::WarmBread,
             ItemKind::RoastedBerries,
             ItemKind::WildBerries,
         ] {

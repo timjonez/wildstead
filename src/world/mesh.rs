@@ -78,11 +78,26 @@ where
                     continue;
                 }
 
+                let top_scale = match block {
+                    BlockType::CropSprout => 0.30,
+                    BlockType::CropGrowing => 0.62,
+                    BlockType::CropMature => 0.90,
+                    _ => 1.0,
+                };
+
                 for face in FaceDir::ALL {
                     let neighbor = get_block(world_pos + face.normal_ivec());
-                    if !neighbor.is_opaque() {
+                    if !neighbor.is_opaque() || block.is_crop() {
                         let base_color = block.face_color(face, world_pos);
-                        push_opaque_face(&mut opaque, local_f, world_pos, face, base_color, &get_block);
+                        push_opaque_face(
+                            &mut opaque,
+                            local_f,
+                            world_pos,
+                            face,
+                            base_color,
+                            top_scale,
+                            &get_block,
+                        );
                     }
                 }
             }
@@ -143,11 +158,19 @@ fn push_opaque_face<F>(
     world_pos: IVec3,
     face: FaceDir,
     base_color: [f32; 4],
+    top_scale: f32,
     get_block: &F,
 ) where
     F: Fn(IVec3) -> BlockType,
 {
-    let corners = face_corners(face);
+    let mut corners = face_corners(face);
+    if top_scale < 0.99 {
+        for c in &mut corners {
+            if c[1] > 0.5 {
+                c[1] = top_scale;
+            }
+        }
+    }
     let normal = face.normal_f32();
     let face_n = face.normal_ivec();
     let face_shade = face.shade();

@@ -1,5 +1,6 @@
 pub mod campfire;
 pub mod crafting;
+pub mod farming;
 pub mod inventory;
 
 use bevy::prelude::*;
@@ -12,6 +13,7 @@ use campfire::{
     update_homestead_stats, HomesteadStats, PlacedLightSources,
 };
 use crafting::{CozyToast, CraftingMenuState};
+use farming::{grow_farm_crops, FarmPlots};
 use inventory::Inventory;
 
 pub struct HomesteadPlugin;
@@ -23,6 +25,7 @@ impl Plugin for HomesteadPlugin {
             .init_resource::<PlacedLightSources>()
             .init_resource::<CraftingMenuState>()
             .init_resource::<CozyToast>()
+            .init_resource::<FarmPlots>()
             .add_systems(Startup, setup_smoke_assets)
             .add_systems(
                 Update,
@@ -30,6 +33,7 @@ impl Plugin for HomesteadPlugin {
                     toggle_crafting_menu,
                     update_homestead_stats,
                     animate_placed_lights_and_smoke,
+                    grow_farm_crops,
                     handle_eat_shortcut,
                     tick_cozy_toast,
                 ),

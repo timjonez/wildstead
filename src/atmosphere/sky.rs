@@ -6,6 +6,8 @@ use rand::{Rng, SeedableRng};
 
 use crate::player::controller::PlayerCamera;
 
+use super::weather::WeatherState;
+
 const SKY_BODY_DISTANCE: f32 = 175.0;
 const STAR_DISTANCE: f32 = 190.0;
 const STAR_COUNT: usize = 160;
@@ -206,6 +208,7 @@ pub fn advance_clock(
 #[allow(clippy::too_many_arguments)]
 pub fn update_sky_and_lighting(
     clock: Res<WorldClock>,
+    weather: Res<WeatherState>,
     mut clear_color: ResMut<ClearColor>,
     mut ambient: ResMut<AmbientLight>,
     mut materials: ResMut<Assets<StandardMaterial>>,
@@ -220,13 +223,16 @@ pub fn update_sky_and_lighting(
     let moon_dir = -sun_dir;
     let day_t = clock.daylight_factor();
     let golden_t = clock.golden_hour_factor();
+    let cloud = weather.cloudiness;
 
-    // Sky color palette: deep starry night -> warm golden horizon -> crisp natural blue day
+    // Sky color palette: deep starry night -> warm golden horizon -> crisp natural blue day -> misty overcast
     let night_sky = Vec3::new(0.05, 0.08, 0.15);
     let golden_sky = Vec3::new(0.86, 0.56, 0.38);
     let day_sky = Vec3::new(0.64, 0.80, 0.91);
+    let overcast_sky = Vec3::new(0.46, 0.51, 0.55) * (0.28 + day_t * 0.72);
 
-    let sky_rgb = night_sky.lerp(day_sky, day_t).lerp(golden_sky, golden_t * 0.58);
+    let clear_rgb = night_sky.lerp(day_sky, day_t).lerp(golden_sky, golden_t * 0.58 * (1.0 - cloud));
+    let sky_rgb = clear_rgb.lerp(overcast_sky, cloud * 0.75);
     clear_color.0 = Color::srgb(sky_rgb.x, sky_rgb.y, sky_rgb.z);
 
     // Ambient light
@@ -234,7 +240,7 @@ pub fn update_sky_and_lighting(
     let day_amb = Vec3::new(0.86, 0.91, 0.96);
     let amb_rgb = night_amb.lerp(day_amb, day_t);
     ambient.color = Color::srgb(amb_rgb.x, amb_rgb.y, amb_rgb.z);
-    ambient.brightness = 90.0 + day_t * 320.0;
+    ambient.brightness = (90.0 + day_t * 320.0) * (1.0 - cloud * 0.28);
 
     // Directional light smoothly switches between Sun (day) and Moon (night)
     if let Ok((mut light, mut transform)) = sun_light_q.get_single_mut() {
@@ -247,17 +253,21 @@ pub fn update_sky_and_lighting(
             let sun_gold_col = Vec3::new(1.0, 0.72, 0.44);
             let c = sun_day_col.lerp(sun_gold_col, golden_t * 0.8);
             light.color = Color::srgb(c.x, c.y, c.z);
-            light.illuminance = (1_800.0 + day_t * 15_500.0).max(1_200.0);
+            light.illuminance = ((1_800.0 + day_t * 15_500.0) * (1.0 - cloud * 0.52)).max(1_200.0);
         } else {
             light.color = Color::srgb(0.62, 0.74, 0.95);
-            light.illuminance = 1_400.0 * moon_dir.y.clamp(0.15, 1.0);
+            light.illuminance = 1_400.0 * moon_dir.y.clamp(0.15, 1.0) * (1.0 - cloud * 0.45);
         }
     }
 
-    // Anchor sky bodies & fog to camera
+    // Anchor sky bodies & fog to camera (fog closes in gently during rain/snow)
     let cam_pos = if let Ok((cam_gt, mut fog)) = cam_q.get_single_mut() {
         let fog_rgb = sky_rgb.lerp(Vec3::new(0.82, 0.86, 0.90), day_t * 0.25);
         fog.color = Color::srgba(fog_rgb.x, fog_rgb.y, fog_rgb.z, 1.0);
+        fog.falloff = FogFalloff::Linear {
+            start: 42.0 - cloud * 20.0,
+            end: 82.0 - cloud * 26.0,
+        };
         cam_gt.translation()
     } else {
         Vec3::ZERO
@@ -278,8 +288,8 @@ pub fn update_sky_and_lighting(
         star_t.rotation = Quat::from_rotation_z(clock.time_of_day * TAU);
     }
 
-    // Fade stars in at night
-    let star_alpha = (1.0 - day_t * 1.45).clamp(0.0, 0.92);
+    // Fade stars in at night (hidden behind heavy clouds)
+    let star_alpha = ((1.0 - day_t * 1.45) * (1.0 - cloud)).clamp(0.0, 0.92);
     if let Some(mat) = materials.get_mut(&star_mat.0) {
         mat.base_color = Color::srgba(0.95, 0.97, 1.0, star_alpha);
     }
