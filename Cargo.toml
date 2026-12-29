@@ -1,0 +1,38 @@
+[package]
+name = "wildstead"
+version = "0.1.0"
+edition = "2021"
+description = "A cozy, realistic wilderness and homesteading voxel sandbox built with Rust and Bevy."
+
+[dependencies]
+bevy = { version = "0.15", default-features = false, features = [
+    "bevy_asset",
+    "bevy_color",
+    "bevy_core_pipeline",
+    "bevy_gizmos",
+    "bevy_pbr",
+    "bevy_render",
+    "bevy_state",
+    "bevy_text",
+    "bevy_ui",
+    "bevy_winit",
+    "default_font",
+    "multi_threaded",
+    "tonemapping_luts",
+    "x11",
+    "wayland",
+] }
+noise = "0.9"
+rand = "0.8"
+
+# Fast dev builds with smooth runtime FPS:
+# Optimize dependencies heavily, keep game code light for fast incremental compiles.
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 3
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
